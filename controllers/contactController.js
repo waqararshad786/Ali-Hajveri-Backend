@@ -92,7 +92,7 @@ export const updateContactStatus = async (req, res, next) => {
 };
 
 /* ============================================================
-   REPLY TO CONTACT — Admin Sends Reply Via SendGrid
+   REPLY TO CONTACT — Admin Sends Reply Via 
 ============================================================ */
 export const replyToContact = async (req, res, next) => {
   try {
@@ -113,7 +113,7 @@ export const replyToContact = async (req, res, next) => {
     }
 
     /* ============================================================
-       📧 SEND REPLY EMAIL TO USER (Via SendGrid)
+       📧 SEND REPLY EMAIL TO USER 
        ============================================================ */
     let emailSent = false;
     try {

@@ -6,9 +6,9 @@
 const COMPANY = {
   name: "Ali Hajveri International (Pvt.) Ltd.",
   license: "OP&HRD/5224/LHR/2026",
-  website: "www.alihajveri.com",
-  email: process.env.SENDGRID_FROM_EMAIL || "noreply@ahioep.com",
-  phone: "+92 300 1234567",
+  website: "https://www.ahioep.com/",
+  email: process.env.SENDGRID_FROM_EMAIL || "hr@ahioep.com",
+  phone: "+92 300 8578764",
   address:
     "Office No. 1, 2nd Floor, Hajveri Plaza, Main Rajbah Road, Near Quaid-E-Azam Interchange, Dera Gujran, Lahore, Pakistan",
 };
@@ -175,7 +175,7 @@ export const cvConfirmationTemplate = ({ name }) => {
     </p>
   `;
   return {
-    subject: "✅ Your CV Has Been Received — Ali Hajveri International",
+    subject: "✅ Your CV Has Been Received — Ali Hajveri International (Pvt.) Ltd.",
     html: wrapEmail(content),
   };
 };
@@ -208,7 +208,7 @@ export const contactAcknowledgmentTemplate = ({ name }) => {
     </p>
   `;
   return {
-    subject: "✅ We've Received Your Message — Ali Hajveri International",
+    subject: "✅ We've Received Your Message — Ali Hajveri International (Pvt.) Ltd.",
     html: wrapEmail(content),
   };
 };
@@ -243,7 +243,7 @@ export const contactEmailTemplate = (contact) => {
   return `
     <div style="font-family:sans-serif;background:#F0F7FA;padding:24px;">
       <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;padding:24px;">
-        <h2 style="color:#0F4C5C;">📩 New Contact Message</h2>
+        <h2 style="color:#0F4C5C;">📩 New Message From ${contact.name}</h2>
         <p><strong>Name:</strong> ${contact.name}</p>
         <p><strong>Email:</strong> ${contact.email}</p>
         <p><strong>Phone:</strong> ${contact.phone || "—"}</p>

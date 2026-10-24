@@ -224,7 +224,7 @@ export const updatePassword = async (req, res, next) => {
 };
 
 /* ============================================================
-   FORGOT PASSWORD — SendGrid
+   FORGOT PASSWORD — 
 ============================================================ */
 export const forgotPassword = async (req, res, next) => {
   try {
@@ -252,7 +252,7 @@ export const forgotPassword = async (req, res, next) => {
     const resetUrl = `${process.env.CLIENT_URL}/admin/reset-password/${token}`;
 
     /* ============================================================
-       📧 SEND RESET EMAIL via SendGrid
+       📧 SEND RESET EMAIL via 
        ============================================================ */
     try {
       const result = await sendEmail({

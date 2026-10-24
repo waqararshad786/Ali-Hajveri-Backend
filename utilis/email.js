@@ -6,10 +6,9 @@ import sgMail from "@sendgrid/mail";
 ============================================================ */
 sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 
-const FROM_EMAIL =
-  process.env.SENDGRID_FROM_EMAIL || "noreply@ahioep.com";
+const FROM_EMAIL = process.env.SENDGRID_FROM_EMAIL || "hr@ahioep.com";
 const FROM_NAME =
-  process.env.SENDGRID_FROM_NAME || "Ali Hajveri International";
+  process.env.SENDGRID_FROM_NAME || "Ali Hajveri International (Pvt.) Ltd.";
 
 /* ============================================================
    BASE SEND FUNCTION
@@ -39,14 +38,12 @@ const sendEmail = async ({ to, subject, html, replyTo }) => {
     }
 
     const response = await sgMail.send(msg);
-    console.log(
-      `✅ Email Sent To: ${to} (Status: ${response[0].statusCode})`
-    );
+    console.log(`✅ Email Sent To: ${to} (Status: ${response[0].statusCode})`);
     return { success: true, messageId: response[0].headers["x-message-id"] };
   } catch (error) {
     console.error(
       `❌ Email Failed To: ${to}`,
-      error.response?.body || error.message
+      error.response?.body || error.message,
     );
     return { success: false, error: error.message };
   }
@@ -117,7 +114,7 @@ const buildReplyHtml = ({
             License # OP&HRD/5224/LHR/2026
           </p>
           <p style="margin:8px 0 0;color:#64748b;font-size:11px;">
-            📧 ${process.env.SENDGRID_FROM_EMAIL || "noreply@ahioep.com"} &nbsp;|&nbsp; 📞 +92 300 1234567 &nbsp;|&nbsp; 🌐 www.alihajveri.com
+            📧 ${process.env.SENDGRID_FROM_EMAIL || "hr@ahioep.com"} &nbsp;|&nbsp; 📞 +92 300 8578764 &nbsp;|&nbsp; 🌐 https://www.ahioep.com/
           </p>
         </td>
       </tr>
@@ -181,9 +178,8 @@ export const sendApplicationEmail = async (application) => {
    2. APPLICATION CONFIRMATION — User Ko
 ============================================================ */
 export const sendApplicationConfirmationEmail = async (application) => {
-  const { applicationConfirmationTemplate } = await import(
-    "./emailTemplates.js"
-  );
+  const { applicationConfirmationTemplate } =
+    await import("./emailTemplates.js");
   const { subject, html } = applicationConfirmationTemplate({
     name: application.fullName,
     jobTitle: application.jobTitle,
@@ -212,7 +208,7 @@ export const sendContactEmail = async (contact) => {
         <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="600" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(15,76,92,0.08);">
           <tr>
             <td style="background:linear-gradient(135deg,#0F4C5C 0%,#0A3A47 100%);padding:28px 24px;text-align:center;">
-              <h1 style="margin:0;color:#ffffff;font-size:20px;font-weight:800;">📩 New Contact Message</h1>
+              <h1 style="margin:0;color:#ffffff;font-size:20px;font-weight:800;">📩 New Message From ${contact.name}</h1>
             </td>
           </tr>
           <tr>
@@ -250,9 +246,7 @@ export const sendContactEmail = async (contact) => {
    5. CONTACT ACKNOWLEDGMENT — User Ko
 ============================================================ */
 export const sendContactAcknowledgmentEmail = async ({ to, name }) => {
-  const { contactAcknowledgmentTemplate } = await import(
-    "./emailTemplates.js"
-  );
+  const { contactAcknowledgmentTemplate } = await import("./emailTemplates.js");
   const { subject, html } = contactAcknowledgmentTemplate({ name });
   return sendEmail({ to, subject, html });
 };
@@ -325,9 +319,7 @@ export const sendCVReplyEmail = async ({
 }) => {
   const html = buildReplyHtml({
     userName,
-    replyTitle: `Reply Regarding Your CV${
-      position ? ` — ${position}` : ""
-    }`,
+    replyTitle: `Reply Regarding Your CV${position ? ` — ${position}` : ""}`,
     replyMessage,
     originalMessage,
     originalLabel: "Your Original CV Message",
