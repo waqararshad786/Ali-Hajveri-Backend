@@ -1,32 +1,94 @@
-import mongoose from "mongoose";
+// backend/models/Job.js
+import { DataTypes } from "sequelize";
+import { sequelize } from "../config/db.js";
 
-const jobSchema = new mongoose.Schema(
+const Job = sequelize.define(
+  "Job",
   {
-    title: { type: String, required: true, trim: true },
-    company: { type: String, required: true, trim: true },
-    location: { type: String, required: true, trim: true },
-    country: { type: String, required: true, trim: true },
+    id: {
+      type: DataTypes.INTEGER,
+      primaryKey: true,
+      autoIncrement: true,
+    },
+    title: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    company: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    location: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    country: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
     type: {
-      type: String,
-      enum: ["Full Time", "Part Time", "Contract", "Temporary"],
-      default: "Full Time",
+      type: DataTypes.ENUM(
+        "Full Time",
+        "Part Time",
+        "Contract",
+        "Temporary"
+      ),
+      defaultValue: "Full Time",
     },
     category: {
-      type: String,
-      enum: ["Technical", "Professional", "General", "Semi-Skilled"],
-      default: "Technical",
+      type: DataTypes.ENUM(
+        "Technical",
+        "Professional",
+        "General",
+        "Semi-Skilled"
+      ),
+      defaultValue: "Technical",
     },
-    salary: { type: String, required: true, trim: true },
-    experience: { type: String, required: true, trim: true },
-    education: { type: String, required: true, trim: true },
-    posted: { type: String, default: "Just now" },
-    urgent: { type: Boolean, default: false },
-    featured: { type: Boolean, default: false },
-    tags: [{ type: String, trim: true }],
-    description: { type: String, default: "" },
-    requirements: [{ type: String, trim: true }],
+    salary: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    experience: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    education: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    posted: {
+      type: DataTypes.STRING,
+      defaultValue: "Just now",
+    },
+    urgent: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+    featured: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+
+    /* ============================================================
+       ✅ ARRAY FIELDS — SQL me JSON type
+    ============================================================ */
+    tags: {
+      type: DataTypes.JSON,          // ✅ Array of strings
+      defaultValue: [],
+    },
+    description: {
+      type: DataTypes.TEXT,          // ✅ Lambi description ke liye TEXT
+      defaultValue: "",
+    },
+    requirements: {
+      type: DataTypes.JSON,          // ✅ Array of strings
+      defaultValue: [],
+    },
   },
-  { timestamps: true }
+  {
+    tableName: "jobs",
+    timestamps: true,
+  }
 );
 
-export default mongoose.model("Job", jobSchema);
+export default Job;

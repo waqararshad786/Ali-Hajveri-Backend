@@ -13,6 +13,7 @@ export const submitContact = async (req, res, next) => {
   try {
     const { name, email, phone, subject, message } = req.body;
 
+    // ✅ SQL: Sequelize create
     const contact = await Contact.create({
       name,
       email,
@@ -51,7 +52,7 @@ export const submitContact = async (req, res, next) => {
     res.status(201).json({
       success: true,
       message: "Message Sent Successfully",
-      contactId: contact._id,
+      contactId: contact.id,           // ✅ _id → id
     });
   } catch (error) {
     next(error);
@@ -63,7 +64,10 @@ export const submitContact = async (req, res, next) => {
 ============================================================ */
 export const getContacts = async (req, res, next) => {
   try {
-    const contacts = await Contact.find().sort({ createdAt: -1 });
+    // ✅ SQL: find().sort() → findAll({ order })
+    const contacts = await Contact.findAll({
+      order: [["createdAt", "DESC"]],
+    });
     res.json({ success: true, count: contacts.length, contacts });
   } catch (error) {
     next(error);
@@ -75,16 +79,16 @@ export const getContacts = async (req, res, next) => {
 ============================================================ */
 export const updateContactStatus = async (req, res, next) => {
   try {
-    const contact = await Contact.findByIdAndUpdate(
-      req.params.id,
-      { status: req.body.status },
-      { returnDocument: "after" }
-    );
+    // ✅ SQL: findByIdAndUpdate → findByPk + update
+    const contact = await Contact.findByPk(req.params.id);
     if (!contact) {
       return res
         .status(404)
         .json({ success: false, message: "Contact Not Found" });
     }
+
+    await contact.update({ status: req.body.status });
+
     res.json({ success: true, contact });
   } catch (error) {
     next(error);
@@ -92,7 +96,7 @@ export const updateContactStatus = async (req, res, next) => {
 };
 
 /* ============================================================
-   REPLY TO CONTACT — Admin Sends Reply Via 
+   REPLY TO CONTACT — Admin Sends Reply Via Email
 ============================================================ */
 export const replyToContact = async (req, res, next) => {
   try {
@@ -105,7 +109,8 @@ export const replyToContact = async (req, res, next) => {
       });
     }
 
-    const contact = await Contact.findById(req.params.id);
+    // ✅ SQL: findById → findByPk
+    const contact = await Contact.findByPk(req.params.id);
     if (!contact) {
       return res
         .status(404)
@@ -113,7 +118,7 @@ export const replyToContact = async (req, res, next) => {
     }
 
     /* ============================================================
-       📧 SEND REPLY EMAIL TO USER 
+       📧 SEND REPLY EMAIL TO USER
        ============================================================ */
     let emailSent = false;
     try {
@@ -130,10 +135,11 @@ export const replyToContact = async (req, res, next) => {
     }
 
     /* ✅ Save Reply In Database */
-    contact.status = "replied";
-    contact.replyMessage = replyMessage.trim();
-    contact.repliedAt = new Date();
-    await contact.save();
+    await contact.update({
+      status: "replied",
+      replyMessage: replyMessage.trim(),
+      repliedAt: new Date(),
+    });
 
     res.json({
       success: true,
@@ -154,12 +160,14 @@ export const replyToContact = async (req, res, next) => {
 ============================================================ */
 export const deleteContact = async (req, res, next) => {
   try {
-    const contact = await Contact.findByIdAndDelete(req.params.id);
+    // ✅ SQL: findByIdAndDelete → findByPk + destroy
+    const contact = await Contact.findByPk(req.params.id);
     if (!contact) {
       return res
         .status(404)
         .json({ success: false, message: "Contact Not Found" });
     }
+    await contact.destroy();
     res.json({ success: true, message: "Contact Deleted" });
   } catch (error) {
     next(error);

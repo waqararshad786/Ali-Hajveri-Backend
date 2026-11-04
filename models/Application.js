@@ -1,50 +1,138 @@
 // backend/models/Application.js
-import mongoose from "mongoose";
+import { DataTypes } from "sequelize";
+import { sequelize } from "../config/db.js";
+import Job from "./Job.js";                     // ✅ Foreign key relation ke liye
 
-const applicationSchema = new mongoose.Schema(
+const Application = sequelize.define(
+  "Application",
   {
-    jobId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Job",
-      required: true,
+    id: {
+      type: DataTypes.INTEGER,
+      primaryKey: true,
+      autoIncrement: true,
     },
-    jobTitle: { type: String, required: true },
-    company: { type: String, required: true },
-    fullName: { type: String, required: true, trim: true },
-    email: { type: String, required: true, trim: true, lowercase: true },
-    phone: { type: String, required: true, trim: true },
-    country: { type: String, required: true, trim: true },
-    city: { type: String, default: "" },
-    experience: { type: String, required: true },
-    education: { type: String, required: true },
-    skills: { type: String, default: "" },
-    message: { type: String, default: "" },
+
+    /* ============================================================
+       ✅ FOREIGN KEY — Job se link
+    ============================================================ */
+    jobId: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: Job,                 // ✅ Job table
+        key: "id",
+      },
+      onDelete: "CASCADE",          // ✅ Job delete ho toh applications bhi delete
+      onUpdate: "CASCADE",
+    },
+
+    jobTitle: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    company: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    fullName: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    email: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    phone: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    country: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    city: {
+      type: DataTypes.STRING,
+      defaultValue: "",
+    },
+    experience: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    education: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    skills: {
+      type: DataTypes.TEXT,
+      defaultValue: "",
+    },
+    message: {
+      type: DataTypes.TEXT,
+      defaultValue: "",
+    },
 
     /* ============================================================
        ✅ FILE FIELDS — CV UPLOAD
     ============================================================ */
-    fileName: { type: String, default: "" },
-    filePath: { type: String, default: "" },
-    fileUrl: { type: String, default: "" },
-    fileSize: { type: Number, default: 0 },
-    mimeType: { type: String, default: "" },
-
-    /* ============================================================
-       ✅ STATUS — "replied" ADD KIYA
-    ============================================================ */
-    status: {
-      type: String,
-      enum: ["new", "reviewed", "shortlisted", "rejected", "replied"],
-      default: "new",
+    fileName: {
+      type: DataTypes.STRING,
+      defaultValue: "",
+    },
+    filePath: {
+      type: DataTypes.STRING,
+      defaultValue: "",
+    },
+    fileUrl: {
+      type: DataTypes.STRING,
+      defaultValue: "",
+    },
+    fileSize: {
+      type: DataTypes.INTEGER,
+      defaultValue: 0,
+    },
+    mimeType: {
+      type: DataTypes.STRING,
+      defaultValue: "",
     },
 
     /* ============================================================
-       ✅ REPLY FIELDS — Admin Reply Track Karne Ke Liye
+       ✅ STATUS — ENUM
     ============================================================ */
-    replyMessage: { type: String, default: "" },
-    repliedAt: { type: Date, default: null },
+    status: {
+      type: DataTypes.ENUM(
+        "new",
+        "pending",           // ✅ Controller me "pending" bhi allow hai
+        "reviewed",
+        "shortlisted",
+        "rejected",
+        "replied"
+      ),
+      defaultValue: "new",
+    },
+
+    /* ============================================================
+       ✅ REPLY FIELDS
+    ============================================================ */
+    replyMessage: {
+      type: DataTypes.TEXT,
+      defaultValue: "",
+    },
+    repliedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
   },
-  { timestamps: true }
+  {
+    tableName: "applications",
+    timestamps: true,
+  }
 );
 
-export default mongoose.model("Application", applicationSchema);
+/* ============================================================
+   ✅ RELATION — Job ↔ Application (1-to-Many)
+============================================================ */
+Job.hasMany(Application, { foreignKey: "jobId", onDelete: "CASCADE" });
+Application.belongsTo(Job, { foreignKey: "jobId" });
+
+export default Application;

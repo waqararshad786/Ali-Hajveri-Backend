@@ -13,7 +13,8 @@ import sendEmail, {
 ============================================================ */
 export const submitCV = async (req, res) => {
   try {
-    const cv = new CV({
+    // ✅ SQL: new CV() + save() → CV.create()
+    const cv = await CV.create({
       fullName: req.body.fullName,
       email: req.body.email,
       phone: req.body.phone,
@@ -34,8 +35,6 @@ export const submitCV = async (req, res) => {
       fileSize: req.file?.size || 0,
       mimeType: req.file?.mimetype || "",
     });
-
-    await cv.save();
 
     /* ============================================================
        📧 SEND EMAILS (After DB save — errors non-blocking)
@@ -112,7 +111,10 @@ export const submitCV = async (req, res) => {
 ============================================================ */
 export const getAllCVs = async (req, res) => {
   try {
-    const cvs = await CV.find().sort({ createdAt: -1 });
+    // ✅ SQL: find().sort() → findAll({ order })
+    const cvs = await CV.findAll({
+      order: [["createdAt", "DESC"]],
+    });
     res.json({ success: true, cvs });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -147,7 +149,8 @@ export const getCVFile = async (req, res) => {
       return res.status(401).json({ message: "Invalid Or Expired Token" });
     }
 
-    const cv = await CV.findById(req.params.id);
+    // ✅ SQL: findById → findByPk
+    const cv = await CV.findByPk(req.params.id);
     if (!cv) return res.status(404).json({ message: "CV Not Found" });
 
     const filePath = cv.filePath || cv.fileUrl;
@@ -195,12 +198,12 @@ export const getCVFile = async (req, res) => {
 ============================================================ */
 export const updateCVStatus = async (req, res) => {
   try {
-    const cv = await CV.findByIdAndUpdate(
-      req.params.id,
-      { status: req.body.status },
-      { returnDocument: "after" }
-    );
+    // ✅ SQL: findByIdAndUpdate → findByPk + update
+    const cv = await CV.findByPk(req.params.id);
     if (!cv) return res.status(404).json({ message: "CV Not Found" });
+
+    await cv.update({ status: req.body.status });
+
     res.json({ success: true, cv });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -221,7 +224,8 @@ export const replyToCV = async (req, res, next) => {
       });
     }
 
-    const cv = await CV.findById(req.params.id);
+    // ✅ SQL: findById → findByPk
+    const cv = await CV.findByPk(req.params.id);
     if (!cv) {
       return res.status(404).json({
         success: false,
@@ -248,10 +252,11 @@ export const replyToCV = async (req, res, next) => {
     }
 
     /* ✅ Save Reply In Database */
-    cv.status = "replied";
-    cv.replyMessage = replyMessage.trim();
-    cv.repliedAt = new Date();
-    await cv.save();
+    await cv.update({
+      status: "replied",
+      replyMessage: replyMessage.trim(),
+      repliedAt: new Date(),
+    });
 
     res.json({
       success: true,
@@ -272,9 +277,11 @@ export const replyToCV = async (req, res, next) => {
 ============================================================ */
 export const deleteCV = async (req, res) => {
   try {
-    const cv = await CV.findByIdAndDelete(req.params.id);
+    // ✅ SQL: findByIdAndDelete → findByPk + destroy
+    const cv = await CV.findByPk(req.params.id);
     if (!cv) return res.status(404).json({ message: "CV Not Found" });
 
+    // File delete pehle karte hain (DB record ke baad)
     if (cv.filePath) {
       let fileOnDisk = cv.filePath;
       if (fileOnDisk.startsWith("/")) fileOnDisk = fileOnDisk.substring(1);
@@ -289,6 +296,8 @@ export const deleteCV = async (req, res) => {
         }
       }
     }
+
+    await cv.destroy();
 
     res.json({ success: true, message: "CV Deleted" });
   } catch (err) {

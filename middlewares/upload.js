@@ -8,7 +8,8 @@ import fs from "fs";
 ============================================================ */
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    const dir = path.join("uploads", "cvs");
+    // ✅ Absolute path — GoDaddy/any hosting par consistent
+    const dir = path.join(process.cwd(), "uploads", "cvs");
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     cb(null, dir);
   },

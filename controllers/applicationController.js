@@ -31,13 +31,15 @@ export const submitApplication = async (req, res, next) => {
       message,
     } = req.body;
 
-    const job = await Job.findById(jobId);
+    // ✅ SQL: Job.findByPk (Mongoose ke findById ki jagah)
+    const job = await Job.findByPk(jobId);
     if (!job) {
       return res.status(404).json({ success: false, message: "Job Not Found" });
     }
 
+    // ✅ SQL: Sequelize create
     const application = await Application.create({
-      jobId: job._id,
+      jobId: job.id,               // ✅ _id → id
       jobTitle: job.title,
       company: job.company,
       fullName,
@@ -95,7 +97,7 @@ export const submitApplication = async (req, res, next) => {
     res.status(201).json({
       success: true,
       message: "Application Submitted Successfully",
-      applicationId: application._id,
+      applicationId: application.id,   // ✅ _id → id
     });
   } catch (error) {
     next(error);
@@ -107,7 +109,10 @@ export const submitApplication = async (req, res, next) => {
 ============================================================ */
 export const getAllApplications = async (req, res, next) => {
   try {
-    const applications = await Application.find().sort({ createdAt: -1 });
+    // ✅ SQL: Sequelize findAll + order
+    const applications = await Application.findAll({
+      order: [["createdAt", "DESC"]],
+    });
     res.json({
       success: true,
       count: applications.length,
@@ -126,7 +131,8 @@ export const getApplicationFile = async (req, res) => {
     const { id } = req.params;
     const { download } = req.query;
 
-    const application = await Application.findById(id);
+    // ✅ SQL: findById → findByPk
+    const application = await Application.findByPk(id);
     if (!application) {
       return res.status(404).json({
         success: false,
@@ -201,17 +207,15 @@ export const updateApplicationStatus = async (req, res, next) => {
         .json({ success: false, message: "Invalid Status" });
     }
 
-    const application = await Application.findByIdAndUpdate(
-      req.params.id,
-      { status },
-      { returnDocument: "after" },
-    );
-
+    // ✅ SQL: findByIdAndUpdate → findByPk + update
+    const application = await Application.findByPk(req.params.id);
     if (!application) {
       return res
         .status(404)
         .json({ success: false, message: "Application Not Found" });
     }
+
+    await application.update({ status });
 
     res.json({ success: true, application });
   } catch (error) {
@@ -233,7 +237,8 @@ export const replyToApplication = async (req, res, next) => {
       });
     }
 
-    const application = await Application.findById(req.params.id);
+    // ✅ SQL: findByPk
+    const application = await Application.findByPk(req.params.id);
     if (!application) {
       return res.status(404).json({
         success: false,
@@ -260,10 +265,11 @@ export const replyToApplication = async (req, res, next) => {
     }
 
     /* ✅ Save Reply In Database */
-    application.status = "replied";
-    application.replyMessage = replyMessage.trim();
-    application.repliedAt = new Date();
-    await application.save();
+    await application.update({
+      status: "replied",
+      replyMessage: replyMessage.trim(),
+      repliedAt: new Date(),
+    });
 
     res.json({
       success: true,
@@ -284,12 +290,14 @@ export const replyToApplication = async (req, res, next) => {
 ============================================================ */
 export const deleteApplication = async (req, res, next) => {
   try {
-    const application = await Application.findByIdAndDelete(req.params.id);
+    // ✅ SQL: findByIdAndDelete → findByPk + destroy
+    const application = await Application.findByPk(req.params.id);
     if (!application) {
       return res
         .status(404)
         .json({ success: false, message: "Application Not Found" });
     }
+    await application.destroy();
     res.json({ success: true, message: "Application Deleted" });
   } catch (error) {
     next(error);

@@ -1,14 +1,44 @@
-import mongoose from "mongoose";
+// backend/models/Admin.js
+import { DataTypes } from "sequelize";
+import { sequelize } from "../config/db.js";
 
-const adminSchema = new mongoose.Schema(
+const Admin = sequelize.define(
+  "Admin",
   {
-    username: { type: String, required: true, trim: true, lowercase: true },
-    email: { type: String, required: true, unique: true, trim: true, lowercase: true },
-    password: { type: String, required: true },
-    resetToken: { type: String, default: null },
-    resetTokenExpiry: { type: Date, default: null },
+    id: {
+      type: DataTypes.INTEGER,
+      primaryKey: true,
+      autoIncrement: true,
+    },
+    username: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      // ✅ trim + lowercase automatic nahi hota SQL me — controller me handle karna hoga
+    },
+    email: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      unique: true,            // ✅ unique constraint
+    },
+    password: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    resetToken: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      defaultValue: null,
+    },
+    resetTokenExpiry: {
+      type: DataTypes.DATE,    // ✅ Date type (BIGINT nahi)
+      allowNull: true,
+      defaultValue: null,
+    },
   },
-  { timestamps: true }
+  {
+    tableName: "admins",       // ✅ MySQL table name
+    timestamps: true,          // ✅ createdAt, updatedAt auto-managed
+  }
 );
 
-export default mongoose.model("Admin", adminSchema);
+export default Admin;

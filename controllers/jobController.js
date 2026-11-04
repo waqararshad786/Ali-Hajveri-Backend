@@ -1,17 +1,28 @@
+// backend/controllers/jobController.js
 import Job from "../models/Job.js";
 
+/* ============================================================
+   GET ALL JOBS
+============================================================ */
 export const getAllJobs = async (req, res, next) => {
   try {
-    const jobs = await Job.find().sort({ createdAt: -1 });
+    // ✅ SQL: find().sort() → findAll({ order })
+    const jobs = await Job.findAll({
+      order: [["createdAt", "DESC"]],
+    });
     res.json({ success: true, count: jobs.length, jobs });
   } catch (error) {
     next(error);
   }
 };
 
+/* ============================================================
+   GET JOB BY ID
+============================================================ */
 export const getJobById = async (req, res, next) => {
   try {
-    const job = await Job.findById(req.params.id);
+    // ✅ SQL: findById → findByPk
+    const job = await Job.findByPk(req.params.id);
     if (!job) {
       return res
         .status(404)
@@ -23,8 +34,12 @@ export const getJobById = async (req, res, next) => {
   }
 };
 
+/* ============================================================
+   CREATE JOB
+============================================================ */
 export const createJob = async (req, res, next) => {
   try {
+    // ✅ SQL: create same rehta hai
     const job = await Job.create(req.body);
     res.status(201).json({ success: true, job });
   } catch (error) {
@@ -32,40 +47,55 @@ export const createJob = async (req, res, next) => {
   }
 };
 
+/* ============================================================
+   UPDATE JOB
+============================================================ */
 export const updateJob = async (req, res, next) => {
   try {
-    const job = await Job.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
-    });
+    // ✅ SQL: findByIdAndUpdate → findByPk + update
+    const job = await Job.findByPk(req.params.id);
     if (!job) {
       return res
         .status(404)
         .json({ success: false, message: "Job not found" });
     }
+
+    await job.update(req.body, { validate: true });  // ✅ runValidators → validate
+
     res.json({ success: true, job });
   } catch (error) {
     next(error);
   }
 };
 
+/* ============================================================
+   DELETE JOB
+============================================================ */
 export const deleteJob = async (req, res, next) => {
   try {
-    const job = await Job.findByIdAndDelete(req.params.id);
+    // ✅ SQL: findByIdAndDelete → findByPk + destroy
+    const job = await Job.findByPk(req.params.id);
     if (!job) {
       return res
         .status(404)
         .json({ success: false, message: "Job not found" });
     }
+
+    await job.destroy();
+
     res.json({ success: true, message: "Job deleted" });
   } catch (error) {
     next(error);
   }
 };
 
+/* ============================================================
+   SEED JOBS
+============================================================ */
 export const seedJobs = async (req, res, next) => {
   try {
-    const count = await Job.countDocuments();
+    // ✅ SQL: countDocuments() → count()
+    const count = await Job.count();
     if (count > 0) {
       return res.json({
         success: true,
@@ -136,7 +166,9 @@ export const seedJobs = async (req, res, next) => {
       },
     ];
 
-    await Job.insertMany(defaults);
+    // ✅ SQL: insertMany → bulkCreate
+    await Job.bulkCreate(defaults);
+
     res.json({
       success: true,
       message: `Seeded ${defaults.length} jobs`,

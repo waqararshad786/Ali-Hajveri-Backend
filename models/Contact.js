@@ -1,25 +1,56 @@
 // backend/models/Contact.js
-import mongoose from "mongoose";
+import { DataTypes } from "sequelize";
+import { sequelize } from "../config/db.js";
 
-const contactSchema = new mongoose.Schema(
+const Contact = sequelize.define(
+  "Contact",
   {
-    name: { type: String, required: true, trim: true },
-    email: { type: String, required: true, trim: true, lowercase: true },
-    phone: { type: String, default: "" },
-    subject: { type: String, default: "" },
-    message: { type: String, required: true },
+    id: {
+      type: DataTypes.INTEGER,
+      primaryKey: true,
+      autoIncrement: true,
+    },
+    name: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    email: {
+      type: DataTypes.STRING,
+      allowNull: false,
+    },
+    phone: {
+      type: DataTypes.STRING,
+      defaultValue: "",
+    },
+    subject: {
+      type: DataTypes.STRING,
+      defaultValue: "",
+    },
+    message: {
+      type: DataTypes.TEXT,          // ✅ Lambi message ke liye TEXT
+      allowNull: false,
+    },
 
     /* ✅ Reply Fields */
-    replyMessage: { type: String, default: "" },
-    repliedAt: { type: Date, default: null },
+    replyMessage: {
+      type: DataTypes.TEXT,
+      defaultValue: "",
+    },
+    repliedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
 
     status: {
-      type: String,
-      enum: ["new", "read", "replied"],
-      default: "new",
+      type: DataTypes.ENUM("new", "read", "replied"),
+      defaultValue: "new",
     },
   },
-  { timestamps: true }
+  {
+    tableName: "contacts",
+    timestamps: true,
+  }
 );
 
-export default mongoose.model("Contact", contactSchema);
+export default Contact;

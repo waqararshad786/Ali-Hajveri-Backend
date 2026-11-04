@@ -2,13 +2,14 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import { Op } from "sequelize";                    // ✅ SQL operators ke liye
 import Admin from "../models/Admin.js";
 import sendEmail from "../utilis/email.js";
 import { resetPasswordTemplate } from "../utilis/emailTemplates.js";
 
 const generateToken = (admin) => {
   return jwt.sign(
-    { id: admin._id, username: admin.username, email: admin.email },
+    { id: admin.id, username: admin.username, email: admin.email },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || "8h" }
   );
@@ -36,7 +37,7 @@ export const registerAdmin = async (req, res, next) => {
     }
 
     const existingEmail = await Admin.findOne({
-      email: email.toLowerCase().trim(),
+      where: { email: email.toLowerCase().trim() },
     });
     if (existingEmail) {
       return res.status(400).json({
@@ -57,7 +58,7 @@ export const registerAdmin = async (req, res, next) => {
       success: true,
       message: "Admin Registered Successfully!",
       admin: {
-        id: admin._id,
+        id: admin.id,
         username: admin.username,
         email: admin.email,
       },
@@ -74,7 +75,9 @@ export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    const admin = await Admin.findOne({ email: email.trim().toLowerCase() });
+    const admin = await Admin.findOne({
+      where: { email: email.trim().toLowerCase() },
+    });
     if (!admin) {
       return res
         .status(401)
@@ -105,7 +108,9 @@ export const login = async (req, res, next) => {
 ============================================================ */
 export const getMe = async (req, res, next) => {
   try {
-    const admin = await Admin.findById(req.admin.id).select("-password");
+    const admin = await Admin.findByPk(req.admin.id, {
+      attributes: { exclude: ["password"] },
+    });
     if (!admin) {
       return res
         .status(404)
@@ -146,8 +151,10 @@ export const updateProfile = async (req, res, next) => {
     }
 
     const existing = await Admin.findOne({
-      email: email.trim().toLowerCase(),
-      _id: { $ne: req.admin.id },
+      where: {
+        email: email.trim().toLowerCase(),
+        id: { [Op.ne]: req.admin.id },
+      },
     });
     if (existing) {
       return res
@@ -155,20 +162,17 @@ export const updateProfile = async (req, res, next) => {
         .json({ success: false, message: "Email Already In Use" });
     }
 
-    const admin = await Admin.findByIdAndUpdate(
-      req.admin.id,
-      {
-        username: username.trim().toLowerCase(),
-        email: email.trim().toLowerCase(),
-      },
-      { returnDocument: "after" }
-    ).select("-password");
-
+    const admin = await Admin.findByPk(req.admin.id);
     if (!admin) {
       return res
         .status(404)
         .json({ success: false, message: "Admin Not Found" });
     }
+
+    await admin.update({
+      username: username.trim().toLowerCase(),
+      email: email.trim().toLowerCase(),
+    });
 
     res.json({
       success: true,
@@ -200,7 +204,7 @@ export const updatePassword = async (req, res, next) => {
       });
     }
 
-    const admin = await Admin.findById(req.admin.id);
+    const admin = await Admin.findByPk(req.admin.id);
     if (!admin) {
       return res
         .status(404)
@@ -214,8 +218,9 @@ export const updatePassword = async (req, res, next) => {
         .json({ success: false, message: "Current Password Is Incorrect" });
     }
 
-    admin.password = await bcrypt.hash(newPassword, 10);
-    await admin.save();
+    await admin.update({
+      password: await bcrypt.hash(newPassword, 10),
+    });
 
     res.json({ success: true, message: "Password Updated Successfully" });
   } catch (error) {
@@ -224,7 +229,7 @@ export const updatePassword = async (req, res, next) => {
 };
 
 /* ============================================================
-   FORGOT PASSWORD — 
+   FORGOT PASSWORD
 ============================================================ */
 export const forgotPassword = async (req, res, next) => {
   try {
@@ -236,7 +241,9 @@ export const forgotPassword = async (req, res, next) => {
         .json({ success: false, message: "Email Is Required" });
     }
 
-    const admin = await Admin.findOne({ email: email.trim().toLowerCase() });
+    const admin = await Admin.findOne({
+      where: { email: email.trim().toLowerCase() },
+    });
     if (!admin) {
       return res.json({
         success: true,
@@ -245,15 +252,15 @@ export const forgotPassword = async (req, res, next) => {
     }
 
     const token = crypto.randomBytes(32).toString("hex");
-    admin.resetToken = token;
-    admin.resetTokenExpiry = Date.now() + 30 * 60 * 1000;
-    await admin.save();
+
+    // ✅ FIX: Date.now() → new Date(...) — DATE column ke liye
+    await admin.update({
+      resetToken: token,
+      resetTokenExpiry: new Date(Date.now() + 30 * 60 * 1000),
+    });
 
     const resetUrl = `${process.env.CLIENT_URL}/admin/reset-password/${token}`;
 
-    /* ============================================================
-       📧 SEND RESET EMAIL via 
-       ============================================================ */
     try {
       const result = await sendEmail({
         to: admin.email,
@@ -286,9 +293,12 @@ export const verifyResetToken = async (req, res, next) => {
   try {
     const { token } = req.params;
 
+    // ✅ FIX: Date.now() → new Date()
     const admin = await Admin.findOne({
-      resetToken: token,
-      resetTokenExpiry: { $gt: Date.now() },
+      where: {
+        resetToken: token,
+        resetTokenExpiry: { [Op.gt]: new Date() },
+      },
     });
 
     if (!admin) {
@@ -318,9 +328,12 @@ export const resetPassword = async (req, res, next) => {
       });
     }
 
+    // ✅ FIX: Date.now() → new Date()
     const admin = await Admin.findOne({
-      resetToken: token,
-      resetTokenExpiry: { $gt: Date.now() },
+      where: {
+        resetToken: token,
+        resetTokenExpiry: { [Op.gt]: new Date() },
+      },
     });
 
     if (!admin) {
@@ -329,10 +342,11 @@ export const resetPassword = async (req, res, next) => {
         .json({ success: false, message: "Invalid Or Expired Token" });
     }
 
-    admin.password = await bcrypt.hash(newPassword, 10);
-    admin.resetToken = null;
-    admin.resetTokenExpiry = null;
-    await admin.save();
+    await admin.update({
+      password: await bcrypt.hash(newPassword, 10),
+      resetToken: null,
+      resetTokenExpiry: null,
+    });
 
     res.json({ success: true, message: "Password Reset Successful" });
   } catch (error) {
