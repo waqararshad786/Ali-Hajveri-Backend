@@ -32,11 +32,11 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 /* ============================================================
-   CORS CONFIG — Bypass for all origins
+   CORS CONFIG
 ============================================================ */
 app.use(
   cors({
-    origin: "*", // ✅ Har domain allow
+    origin: "*",
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: [
@@ -57,8 +57,6 @@ app.use(
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 
-app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
-
 /* ============================================================
    HEALTH / TEST ROUTES
 ============================================================ */
@@ -75,45 +73,6 @@ app.get("/api/test", (req, res) => {
     success: true,
     message: "Backend is running with MySQL!",
   });
-});
-
-/* ============================================================
-   ✅ SEED ADMIN — (Yeh route production me bhi chalega ab)
-============================================================ */
-app.get("/api/seed-now", async (req, res) => {
-  try {
-    const Admin = (await import("./models/Admin.js")).default;
-    const bcrypt = (await import("bcryptjs")).default;
-
-    const username = (process.env.ADMIN_USERNAME || "admin")
-      .toLowerCase()
-      .trim();
-    const email = (process.env.ADMIN_EMAIL || "admin@example.com")
-      .toLowerCase()
-      .trim();
-    const password = process.env.ADMIN_PASSWORD || "MeraPassword123";
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    await Admin.destroy({ where: {}, truncate: true });
-
-    await Admin.create({
-      username,
-      email,
-      password: hashedPassword,
-    });
-
-    res.json({
-      success: true,
-      message: "Admin created/reset successfully!",
-      username,
-      email,
-      password: password,
-    });
-  } catch (error) {
-    console.error("Seed error:", error);
-    res.status(500).json({ success: false, message: error.message });
-  }
 });
 
 /* ============================================================
@@ -144,25 +103,29 @@ const startServer = async () => {
   try {
     await connectDB();
 
+    // ✅ alter: false — Taake indexes dobara na banen aur data safe rahe
     await sequelize.sync({ alter: false });
-    console.log("✅ All tables synced");
+    console.log("✅ Tables connected without altering indexes");
 
-    // ✅ AUTO CREATE ADMIN (App start hote hi ban jayega)
+    // ✅ ADMIN CHECK — Sirf tab banayega jab database bilkul khali ho
     try {
       const Admin = (await import("./models/Admin.js")).default;
       const bcrypt = (await import("bcryptjs")).default;
 
-      // ✅ FIX: Purane saare admins delete karein taake naya naya password set ho jaye
-      await Admin.destroy({ where: {}, truncate: true });
+      const adminEmail = "waqar321arshad@gmail.com";
+      const adminExists = await Admin.findOne({ where: { email: adminEmail } });
 
-      const hashedPassword = await bcrypt.hash("123456", 10);
-      await Admin.create({
-        username: "admin",
-        email: "waqar321arshad@gmail.com",
-        password: hashedPassword,
-      });
-
-      console.log("✅ Default Admin Created Successfully!");
+      if (!adminExists) {
+        const hashedPassword = await bcrypt.hash("123456", 10);
+        await Admin.create({
+          username: "admin",
+          email: adminEmail,
+          password: hashedPassword,
+        });
+        console.log("✅ Default Admin Created Successfully!");
+      } else {
+        console.log("✅ Admin already exists. Skipping creation.");
+      }
     } catch (err) {
       console.log("⚠️ Admin creation check failed:", err.message);
     }

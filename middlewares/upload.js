@@ -2,14 +2,19 @@
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
+
+// ✅ __dirname define karein (ES modules ke liye)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 /* ============================================================
    MULTER STORAGE — CV Files Save Karne Ke Liye
 ============================================================ */
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    // ✅ Absolute path — GoDaddy/any hosting par consistent
-    const dir = path.join(process.cwd(), "uploads", "cvs");
+    // ✅ Path ko upload.js ki location se relative karein, process.cwd() se nahi
+    const dir = path.join(__dirname, "..", "uploads", "cvs");
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     cb(null, dir);
   },

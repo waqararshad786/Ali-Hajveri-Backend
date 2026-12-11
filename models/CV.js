@@ -55,11 +55,11 @@ const CV = sequelize.define(
       defaultValue: "",
     },
     skills: {
-      type: DataTypes.TEXT,          // ✅ Lambi skills list ke liye TEXT
+      type: DataTypes.TEXT,
       defaultValue: "",
     },
     message: {
-      type: DataTypes.TEXT,          // ✅ Lambi message ke liye TEXT
+      type: DataTypes.TEXT,
       defaultValue: "",
     },
 
@@ -86,6 +86,11 @@ const CV = sequelize.define(
       type: DataTypes.STRING,
       defaultValue: "",
     },
+    // ✅ NAYA FIELD: Base64 Data (Agar disk se file udh jaye toh yeh backup kaam karega)
+    fileData: {
+      type: DataTypes.TEXT("long"),
+      allowNull: true,
+    },
 
     /* ============================================================
        ✅ STATUS — ENUM
@@ -93,7 +98,7 @@ const CV = sequelize.define(
     status: {
       type: DataTypes.ENUM(
         "new",
-        "pending",           // ✅ Controller me "pending" bhi allow (agar chahiye)
+        "pending",
         "reviewed",
         "shortlisted",
         "rejected",

@@ -94,6 +94,11 @@ const Application = sequelize.define(
       type: DataTypes.STRING,
       defaultValue: "",
     },
+    // ✅ NAYA FIELD: Base64 Data (Agar disk se file udh jaye toh yeh backup kaam karega)
+    fileData: {
+      type: DataTypes.TEXT("long"),
+      allowNull: true,
+    },
 
     /* ============================================================
        ✅ STATUS — ENUM

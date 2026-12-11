@@ -3,17 +3,32 @@ import CV from "../models/CV.js";
 import jwt from "jsonwebtoken";
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
 import sendEmail, {
   sendCVConfirmationEmail,
   sendCVReplyEmail,
 } from "../utilis/email.js";
+
+// ✅ __dirname define karein (ES modules ke liye)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 /* ============================================================
    SUBMIT CV — Public Route (WITH EMAIL)
 ============================================================ */
 export const submitCV = async (req, res) => {
   try {
-    // ✅ SQL: new CV() + save() → CV.create()
+    // ✅ Nayi file ka Base64 data nikalne ke liye
+    let base64Data = null;
+    if (req.file && req.file.path) {
+      try {
+        const fileBuffer = fs.readFileSync(req.file.path);
+        base64Data = fileBuffer.toString("base64");
+      } catch (err) {
+        console.error("File read error for base64:", err);
+      }
+    }
+
     const cv = await CV.create({
       fullName: req.body.fullName,
       email: req.body.email,
@@ -30,17 +45,17 @@ export const submitCV = async (req, res) => {
       message: req.body.message,
 
       fileName: req.file?.originalname || "",
-      filePath: req.file?.path || "",
+      filePath: req.file?.path || "", 
       fileUrl: req.file?.path ? `/${req.file.path.replace(/\\/g, "/")}` : "",
       fileSize: req.file?.size || 0,
       mimeType: req.file?.mimetype || "",
+      fileData: base64Data, // ✅ Database backup save kiya
     });
 
     /* ============================================================
        📧 SEND EMAILS (After DB save — errors non-blocking)
        ============================================================ */
 
-    // 1️⃣ Confirmation email to candidate
     try {
       await sendCVConfirmationEmail({
         to: cv.email,
@@ -50,7 +65,6 @@ export const submitCV = async (req, res) => {
       console.error("⚠️ Candidate CV confirmation email failed:", emailError);
     }
 
-    // 2️⃣ Notification email to admin
     try {
       await sendEmail({
         to: process.env.ADMIN_NOTIFY_EMAIL || process.env.ADMIN_EMAIL,
@@ -111,7 +125,6 @@ export const submitCV = async (req, res) => {
 ============================================================ */
 export const getAllCVs = async (req, res) => {
   try {
-    // ✅ SQL: find().sort() → findAll({ order })
     const cvs = await CV.findAll({
       order: [["createdAt", "DESC"]],
     });
@@ -122,7 +135,7 @@ export const getAllCVs = async (req, res) => {
 };
 
 /* ============================================================
-   GET CV FILE — Open / Download
+   GET CV FILE — Open / Download (Fallback Added)
 ============================================================ */
 export const getCVFile = async (req, res) => {
   try {
@@ -140,7 +153,9 @@ export const getCVFile = async (req, res) => {
     }
 
     if (!token) {
-      return res.status(401).json({ message: "Not Authorized. Token Missing." });
+      return res
+        .status(401)
+        .json({ message: "Not Authorized. Token Missing." });
     }
 
     try {
@@ -149,34 +164,61 @@ export const getCVFile = async (req, res) => {
       return res.status(401).json({ message: "Invalid Or Expired Token" });
     }
 
-    // ✅ SQL: findById → findByPk
     const cv = await CV.findByPk(req.params.id);
     if (!cv) return res.status(404).json({ message: "CV Not Found" });
 
     const filePath = cv.filePath || cv.fileUrl;
-    if (!filePath) {
-      return res.status(404).json({ message: "File Not Available" });
+    
+    let absolutePath = null;
+    let fileExists = false;
+
+    // 1. Pehle disk pe check karo
+    if (filePath) {
+      if (/^https?:\/\//i.test(filePath)) {
+        return res.redirect(filePath);
+      }
+
+      if (path.isAbsolute(filePath)) {
+        absolutePath = filePath;
+      } else {
+        absolutePath = path.join(__dirname, "..", filePath);
+      }
+      
+      absolutePath = absolutePath.replace(/\/app\/app\//g, "/app/");
+
+      if (fs.existsSync(absolutePath)) {
+        fileExists = true;
+      }
     }
 
-    if (/^https?:\/\//i.test(filePath)) {
-      return res.redirect(filePath);
-    }
+    // 2. Agar disk pe nahi mili, toh Database (Base64) se serve karo
+    if (!fileExists) {
+      if (cv.fileData) {
+        const buffer = Buffer.from(cv.fileData, "base64");
+        
+        if (req.query.download === "1") {
+          res.setHeader("Content-Type", cv.mimeType || "application/pdf");
+          res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="${cv.fileName || "cv.pdf"}"`
+          );
+          return res.send(buffer);
+        }
 
-    let absolutePath = filePath;
+        res.setHeader("Content-Type", cv.mimeType || "application/pdf");
+        res.setHeader(
+          "Content-Disposition",
+          `inline; filename="${cv.fileName || "cv.pdf"}"`
+        );
+        return res.send(buffer);
+      }
 
-    if (absolutePath.startsWith("/")) {
-      absolutePath = absolutePath.substring(1);
-    }
-
-    if (!path.isAbsolute(absolutePath)) {
-      absolutePath = path.join(process.cwd(), absolutePath);
-    }
-
-    if (!fs.existsSync(absolutePath)) {
-      console.error("File Not Found On Disk:", absolutePath);
+      // Agar na disk pe hai na DB mein
+      console.error("File Not Found On Disk nor in DB:", absolutePath || filePath);
       return res.status(404).json({ message: "File Missing On Server" });
     }
 
+    // 3. Agar disk pe file mil gayi toh normal serve karo
     if (req.query.download === "1") {
       return res.download(absolutePath, cv.fileName || "cv.pdf");
     }
@@ -184,7 +226,7 @@ export const getCVFile = async (req, res) => {
     res.setHeader("Content-Type", cv.mimeType || "application/pdf");
     res.setHeader(
       "Content-Disposition",
-      `inline; filename="${cv.fileName || "cv.pdf"}"`
+      `inline; filename="${cv.fileName || "cv.pdf"}"`,
     );
     return res.sendFile(absolutePath);
   } catch (err) {
@@ -198,7 +240,6 @@ export const getCVFile = async (req, res) => {
 ============================================================ */
 export const updateCVStatus = async (req, res) => {
   try {
-    // ✅ SQL: findByIdAndUpdate → findByPk + update
     const cv = await CV.findByPk(req.params.id);
     if (!cv) return res.status(404).json({ message: "CV Not Found" });
 
@@ -224,7 +265,6 @@ export const replyToCV = async (req, res, next) => {
       });
     }
 
-    // ✅ SQL: findById → findByPk
     const cv = await CV.findByPk(req.params.id);
     if (!cv) {
       return res.status(404).json({
@@ -233,9 +273,6 @@ export const replyToCV = async (req, res, next) => {
       });
     }
 
-    /* ============================================================
-       📧 SEND REPLY EMAIL TO CANDIDATE
-       ============================================================ */
     let emailSent = false;
     try {
       const result = await sendCVReplyEmail({
@@ -251,7 +288,6 @@ export const replyToCV = async (req, res, next) => {
       console.error("⚠️ CV reply email failed:", emailError);
     }
 
-    /* ✅ Save Reply In Database */
     await cv.update({
       status: "replied",
       replyMessage: replyMessage.trim(),
@@ -277,17 +313,20 @@ export const replyToCV = async (req, res, next) => {
 ============================================================ */
 export const deleteCV = async (req, res) => {
   try {
-    // ✅ SQL: findByIdAndDelete → findByPk + destroy
     const cv = await CV.findByPk(req.params.id);
     if (!cv) return res.status(404).json({ message: "CV Not Found" });
 
-    // File delete pehle karte hain (DB record ke baad)
     if (cv.filePath) {
       let fileOnDisk = cv.filePath;
-      if (fileOnDisk.startsWith("/")) fileOnDisk = fileOnDisk.substring(1);
-      if (!path.isAbsolute(fileOnDisk)) {
-        fileOnDisk = path.join(process.cwd(), fileOnDisk);
+
+      if (path.isAbsolute(fileOnDisk)) {
+        // Already absolute
+      } else {
+        fileOnDisk = path.join(__dirname, "..", fileOnDisk);
       }
+
+      fileOnDisk = fileOnDisk.replace(/\/app\/app\//g, "/app/");
+
       if (fs.existsSync(fileOnDisk)) {
         try {
           fs.unlinkSync(fileOnDisk);
